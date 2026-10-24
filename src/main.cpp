@@ -1,4 +1,5 @@
 #include <iostream>
+<<<<<<< HEAD
 #include "Fsm.hpp"
 
 int main()
@@ -18,4 +19,10 @@ int main()
     result = fsm.handleEvent(Aether::Event::PAYOUT_COMPLETE);
 
     return result ? 0 : 1;
+=======
+
+int main()
+{
+    return 0;
+>>>>>>> feature/fsm
 }

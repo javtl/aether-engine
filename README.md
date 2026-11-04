@@ -1,10 +1,11 @@
 # Aether Engine 🌠
 
-**C++17 · Finite State Machines · Hardware Abstraction · GoogleTest**
+![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
+![Finite State Machines](https://img.shields.io/badge/Finite_State_Machines-FSM-6A5ACD?style=for-the-badge)
+![Hardware Abstraction](https://img.shields.io/badge/Hardware-Abstraction-orange?style=for-the-badge)
+![GoogleTest](https://img.shields.io/badge/GoogleTest-Testing-4285F4?style=for-the-badge&logo=google&logoColor=white)
 
-Aether Engine is a small, technically rigorous C++17 project built to demonstrate deterministic state-machine design, clean architecture, and professional engineering practices for an embedded/firmware-adjacent role.
-
-**Target role:** Desarrollador/a C++ Junior – Sistemas / Firmware, [NOVOMATIC Spain](https://empleo.novomatic-spain.com/jobs/8361228-desarrollador-a-c-junior-sistemas-firmware) (I+D).
+Aether Engine is a small, technically rigorous C++17 project built to demonstrate deterministic state-machine design, clean architecture, and professional engineering practices for an embedded/firmware-adjacent roles.
 
 > This is a learning and portfolio project, not production gaming-machine software. Regulated gaming hardware goes through laboratory certification and a homologated RNG; this project is a state-machine and architecture exercise, not a replica of one.
 

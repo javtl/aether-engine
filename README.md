@@ -1,386 +1,252 @@
 # Aether Engine 🌠
 
-**Modern C++17 • Embedded Systems • State Machines • Testing • Cryptography**
+**C++17 · Finite State Machines · Hardware Abstraction · GoogleTest**
 
-Aether Engine is a learning and portfolio project demonstrating modern C++17 practices, deterministic state machines, unit testing, and embedded systems architecture.
+Aether Engine is a small, technically rigorous C++17 project built to demonstrate deterministic state-machine design, clean architecture, and professional engineering practices for an embedded/firmware-adjacent role.
 
-## 🚀 About the Project
+**Target role:** Desarrollador/a C++ Junior – Sistemas / Firmware, [NOVOMATIC Spain](https://empleo.novomatic-spain.com/jobs/8361228-desarrollador-a-c-junior-sistemas-firmware) (I+D).
 
-Aether Engine is a modular C++17 game-control engine designed to explore the software engineering challenges of embedded gaming systems:
+> This is a learning and portfolio project, not production gaming-machine software. Regulated gaming hardware goes through laboratory certification and a homologated RNG; this project is a state-machine and architecture exercise, not a replica of one.
 
-- Deterministic finite state machine (FSM) for game lifecycle
-- Event-driven architecture
-- Cryptographic hashing and verification (SHA-256)
-- Thread-safe concurrent architecture
-- Comprehensive unit testing with GoogleTest
-- Memory and concurrency analysis with sanitizers
-- Cross-platform CMake builds
+---
 
-> **Purpose**: This is a learning and portfolio project, not a production gambling platform. It's designed to practice and demonstrate modern C++ in a realistic systems context.
+## 🎯 Project goal
 
-## 📊 Current Status
+Build a project that demonstrates:
 
-### ✅ Completed
+- Clean software architecture (FSM, interfaces, separation of concerns)
+- Modern C++ idioms (RAII, `enum class`, STL, no unnecessary dynamic allocation)
+- Deterministic, fully-tested system design
+- Honest documentation: every claim below is something that was measured or tested
 
-- [x] Project structure and CMake configuration
-- [x] Finite State Machine (FSM) implementation
-  - 6 states: IDLE, ARMED, SPINNING, EVALUATING, PAYOUT, ERROR
-  - Full transition validation
-  - State change callbacks
-- [x] GoogleTest integration
-- [x] Unit tests (8 tests, 100% passing)
-  - State transitions
-  - Invalid event rejection
-  - Error handling
-  - Callback verification
-- [x] Compiler warnings configuration (-Wall -Wextra -Wpedantic)
-- [x] Git repository with clean history
+---
 
-### 🚧 In Development
+## 📊 Current status — v0.1
 
-- [ ] Stage 3: Quality tools (Sanitizers, RAII, reliable tests)
-- [ ] SHA-256 cryptographic engine
-- [ ] Provably Fair protocol implementation
-- [ ] Thread-safe event system
-- [ ] Hardware abstraction layer
+### ✅ Complete
 
-### ⏳ Planned
+- [x] Project structure and CMake configuration (library + demo executable + test executable)
+- [x] Finite State Machine (single-threaded, no mutex)
+- [x] Unit tests for every FSM transition (GoogleTest, FetchContent)
+- [x] Hardware abstraction (`IHardware`) with a deterministic simulator
+- [x] `Controller` connecting hardware events to the FSM, with no transition logic of its own
+- [x] Integration tests: full cycle, error path, invalid event mid-sequence
+- [x] Clean compilation with `-Wall -Wextra -Wpedantic`
+- [x] Tests pass under AddressSanitizer and UndefinedBehaviorSanitizer (Linux/WSL)
+- [x] Repository synced on GitHub and Bitbucket
+- [x] Reproducible build from a clean clone
 
-- [ ] GitHub Actions CI/CD pipeline
-- [ ] Performance benchmarking
-- [ ] Code coverage analysis
-- [ ] UART/I2C/SPI abstraction
-- [ ] Embedded hardware targets
+### 🚧 Out of scope for v0.1 — roadmap
+
+| Version | Feature | Status |
+|---|---|---|
+| v0.2 | SHA-256 (own implementation, verified against NIST vectors) | Planned |
+| v0.3 | Provably Fair protocol (commit → play → reveal → verify) | Planned |
+| v0.4 | HMAC-SHA256 | Planned |
+| v0.5 | Thread-safe event system (`std::mutex`, ThreadSanitizer-verified) | Planned |
+| v0.6+ | UART/SPI/I2C simulation, cross-compilation to ARM | Planned |
+
+These are deliberately deferred, not missing by oversight — see [Design Rationale](#-design-rationale).
+
+---
+
+## 🧩 Architecture
+
+```
+            Controller
+            /        \
+           v          v
+          Fsm       IHardware
+                        ^
+                        |
+                 SimulatedHardware
+```
+
+The `Controller` knows about `IHardware`; the `Fsm` knows about neither hardware nor the controller. No header under `include/aether/Fsm.hpp` includes anything hardware-related.
 
 ## 🎮 Finite State Machine
 
-The core component is a deterministic FSM controlling the game lifecycle.
-
-### State Diagram
-
 ```
-                   START_BET
-                       │
-                       ▼
-                  ┌─────────┐
-                  │  IDLE   │
-                  └────┬────┘
-                       │
-                       ▼
-                  ┌─────────┐
-    ┌────────────→│ BETTING │←────────────┐
-    │             └────┬────┘             │
-    │                  │                  │
-    │           START_SPIN                │
-    │                  │                  │
-    │                  ▼                  │
-    │             ┌─────────┐             │
-    │             │SPINNING │             │
-    │             └────┬────┘             │
-    │                  │                  │
-    │            SHOW_RESULT              │
-    │                  │                  │
-    │                  ▼                  │
-    │             ┌─────────┐             │
-    │             │ RESULT  │             │
-    │             └────┬────┘             │
-    │                  │                  │
-    │            PAY_PLAYER               │
-    │                  │                  │
-    │                  ▼                  │
-    │             ┌─────────┐             │
-    └─────────────│ PAYOUT  │             │
-                  └─────────┘             │
-                                          │
-              TRIGGER_ERROR (any state)   │
-                       ▼                  │
-                  ┌─────────┐             │
-                  │ ERROR   │             │
-                  └────┬────┘             │
-                       │                  │
-                    RESET                 │
-                       │                  │
-                       └──────────────────┘
+IDLE -> BETTING -> SPINNING -> RESULT -> PAYOUT -> IDLE
 ```
 
-### States
+Any state can transition to `ERROR` via `TRIGGER_ERROR`. Only `RESET` leaves `ERROR`.
 
-| State      | Purpose                      |
-|------------|------------------------------|
-| IDLE       | Waiting for bet placement    |
-| BETTING    | Credit accepted, ready       |
-| SPINNING   | Round in progress            |
-| RESULT     | Calculating outcome          |
-| PAYOUT     | Distributing winnings        |
-| ERROR      | Fault state (needs RESET)    |
+| State | Meaning |
+|---|---|
+| `IDLE` | Waiting for a bet or a new game |
+| `BETTING` | Player has placed a bet |
+| `SPINNING` | Game calculation in progress |
+| `RESULT` | Outcome calculated, awaiting evaluation |
+| `PAYOUT` | Payout being issued |
+| `ERROR` | Safe state; only `RESET` exits it |
 
-### Key Features
+### Design decisions
 
-- ✅ Single-threaded by design (no mutex)
-- ✅ Invalid events are rejected (return false)
-- ✅ TRIGGER_ERROR works from any state
-- ✅ ERROR state requires explicit RESET
-- ✅ State callbacks for event notification
+- **Single-threaded:** no `std::mutex` in v0.1. Concurrency is added only when there's a concrete reason to, in its own version with its own tests (see roadmap).
+- **`bool` return on invalid events:** a rejected transition is an expected outcome, not an exceptional one. The caller decides how to react.
+- **Centralized transitions:** every state change goes through one method in `Fsm`.
+- **Callbacks as observers:** `Fsm` notifies state changes without knowing what the listener does with them.
+- **Dependency injection:** `Controller` receives `IHardware&` through its constructor, so the simulator can be swapped for another implementation without touching the FSM.
 
-## 🏗️ Architecture
-
-```
-                 ┌─────────────────┐
-                 │ Aether Engine   │
-                 └────────┬────────┘
-                          │
-          ┌───────────────┼───────────────┐
-          │               │               │
-          ▼               ▼               ▼
-    ┌──────────┐   ┌────────────┐   ┌─────────┐
-    │ Game FSM │   │  Crypto    │   │ Events  │
-    └──────────┘   │  Engine    │   └─────────┘
-                   └────────────┘
-          (Future: Hardware Abstraction Layer)
-```
+---
 
 ## 🧪 Testing
 
-### Test Suite
-
-8 passing tests covering:
-
-```
-✅ Initial state (IDLE)
-✅ Complete valid cycle (all 5 transitions)
-✅ Invalid event rejection
-✅ TRIGGER_ERROR from any state
-✅ RESET from ERROR → IDLE
-✅ RESET outside ERROR (rejected)
-✅ Callback execution on valid transition
-✅ Callback not called on invalid transition
-```
-
-### Running Tests
-
-After building:
+Unit tests cover every FSM transition, including rejections and the error/reset path. Integration tests run the simulator through a full cycle and an error scenario.
 
 ```bash
+cmake -S . -B build
+cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Expected output:
-```
-100% tests passed, 0 tests failed out of 8
+### Sanitizers (Linux / WSL)
+
+```bash
+cmake -S . -B build-asan -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+cmake --build build-asan
+ctest --test-dir build-asan --output-on-failure
 ```
 
-## 💻 Building & Running
+> AddressSanitizer and UndefinedBehaviorSanitizer were run on Linux/WSL. They were **not** used under MinGW, where they are not reliably available.
+
+---
+
+## 💻 Building
 
 ### Requirements
 
-- C++17 compatible compiler (GCC, Clang, MSVC)
+- C++17 compiler (GCC, Clang, or MSVC)
 - CMake 3.20+
 - Git
 
-### Clone
+### Quick start
 
 ```bash
 git clone https://github.com/javtl/aether-engine.git
 cd aether-engine
-```
 
-### Configure
-
-```bash
 cmake -S . -B build
-```
-
-### Build
-
-```bash
 cmake --build build
-```
-
-### Run Demo
-
-```bash
+ctest --test-dir build --output-on-failure
 ./build/aether_engine
 ```
 
-Expected output:
-```
-IDLE -> BETTING
-BETTING -> SPINNING
-SPINNING -> RESULT
-RESULT -> PAYOUT
-PAYOUT -> IDLE
-```
+---
 
-### Run Tests
-
-```bash
-ctest --test-dir build --output-on-failure
-```
-
-## 🛠️ Technology Stack
-
-| Technology     | Version | Purpose            |
-|----------------|---------|-------------------|
-| C++            | 17      | Core language      |
-| CMake          | 3.20+   | Build system       |
-| GoogleTest     | 1.14.0  | Unit testing       |
-| CTest          | 3.20+   | Test execution     |
-| GCC/Clang      | Latest  | Compiler           |
-| Linux/macOS    | -       | Primary platforms  |
-
-## 📁 Project Structure
+## 📁 Project layout
 
 ```
 aether-engine/
-├── CMakeLists.txt           # Build configuration
-├── README.md                # This file
-├── .gitignore
+├── CMakeLists.txt
+├── README.md
+├── LICENSE
 │
 ├── include/
-│   ├── Fsm.hpp              # FSM interface
-│   └── Types.hpp            # Shared type definitions
+│   └── aether/
+│       ├── Fsm.hpp
+│       ├── Types.hpp
+│       └── IHardware.hpp
 │
 ├── src/
-│   ├── Fsm.cpp              # FSM implementation
-│   ├── main.cpp             # Demo executable
-│   └── (future: CryptoEngine.cpp)
+│   ├── Fsm.cpp
+│   ├── SimulatedHardware.cpp
+│   ├── Controller.cpp
+│   └── main.cpp
 │
-├── tests/
-│   └── FsmTests.cpp         # Unit tests
-│
-└── .git/                    # Git repository
+└── tests/
+    ├── FsmTests.cpp
+    └── IntegrationTests.cpp
 ```
-
-## 🎓 Learning Goals
-
-This project demonstrates:
-
-```
-Modern C++17
-    ├── RAII & smart pointers
-    ├── STL containers & algorithms
-    ├── Const-correctness
-    ├── constexpr & compile-time evaluation
-    ├── enum class & scoped enums
-    └── std::function & callbacks
-
-Software Engineering
-    ├── State machine design
-    ├── Unit testing
-    ├── CMake build systems
-    ├── Version control (Git)
-    ├── Code quality (warnings)
-    └── Debugging with sanitizers
-
-Embedded Systems (Future)
-    ├── Hardware abstraction
-    ├── Event-driven I/O
-    ├── Concurrency & synchronization
-    └── Resource constraints
-```
-
-## 🗺️ Development Roadmap
-
-### Stage 1 ✅
-- [x] Repository setup
-- [x] CMake configuration
-- [x] FSM implementation
-- [x] Basic tests
-
-### Stage 2 ✅
-- [x] Comprehensive test suite
-- [x] State validation
-- [x] Callback system
-- [x] Error handling
-
-### Stage 3 🚧
-- [ ] AddressSanitizer integration
-- [ ] UndefinedBehaviorSanitizer
-- [ ] RAII best practices
-- [ ] Reliable test patterns
-- [ ] Debugging exercises
-
-### Stage 4 ⏳
-- [ ] SHA-256 implementation
-- [ ] Cryptographic round generation
-- [ ] Deterministic outcome mapping
-- [ ] Verification protocol
-
-### Stage 5 ⏳
-- [ ] Thread-safe event queue
-- [ ] Hardware simulation
-- [ ] Concurrent state access
-- [ ] ThreadSanitizer integration
-
-### Stage 6 ⏳
-- [ ] Hardware abstraction layer
-- [ ] UART communication
-- [ ] GPIO abstraction
-- [ ] Embedded targets
-
-## 🧰 Development Tools
-
-### Compiler Warnings
-
-All builds use strict warning flags:
-```bash
--Wall -Wextra -Wpedantic
-```
-
-This ensures code quality from the ground up.
-
-### Sanitizers (Stage 3+)
-
-Planned integration:
-- **AddressSanitizer**: Memory error detection
-- **UndefinedBehaviorSanitizer**: Undefined behavior detection
-- **ThreadSanitizer**: Data race detection (Stage 5)
-
-### Code Analysis
-
-Future tools:
-- `clang-tidy`: Static analysis
-- `cppcheck`: Code quality
-- `valgrind`: Memory profiling
-- `gcov`/`llvm-cov`: Code coverage
-
-## 📚 Documentation
-
-- `README.md` — Project overview (this file)
-- `.github/workflows/` — CI/CD pipeline (planned)
-- Stage-specific guides in project docs
-
-## 🤝 Contributing
-
-This is a personal learning project, but technical suggestions are welcome.
-
-For changes:
-1. Create a feature branch
-2. Make your changes
-3. Run tests: `ctest --test-dir build --output-on-failure`
-4. Ensure no compiler warnings
-5. Open a pull request
-
-## 📄 License
-
-MIT License. See LICENSE file for details.
-
-## 👨‍💻 Author
-
-**Javier L.** — Junior C++ / Embedded Systems Developer
-
-- GitHub: [@javtl](https://github.com/javtl)
-- LinkedIn: [@javierlsw](https://www.linkedin.com/in/javierlsw)
-
-## 🎯 Why This Project?
-
-Aether Engine bridges theory and practice by building a realistic embedded system in pure C++. It's designed to answer the question:
-
-> **Can I write production-grade C++ code that's safe, tested, and maintainable?**
-
-The answer lives in the code.
 
 ---
 
-**Last Updated**: October 2026  
-**Status**: Early Development (Stage 2 Complete, Stage 3 In Progress)
+## 🗂️ Git workflow
+
+**Branches:**
+
+- `main` — stable, tested code only
+- `feature/fsm`, `feature/hardware-interface`, `feature/controller` — short-lived, merged once tested
+- `test/...`, `chore/...`, `docs/...` — as needed
+
+All work is merged into `main` once its tests pass. See `roadmap_tickets.md` for the full ticket-by-ticket breakdown.
+
+**Remotes:** this repository is kept in sync on both GitHub and Bitbucket, per the target job posting's version-control requirement.
+
+```bash
+git remote -v
+# origin    https://github.com/javtl/aether-engine.git (fetch/push)
+# bitbucket https://bitbucket.org/<user>/aether-engine.git (fetch/push)
+
+git push origin main
+git push bitbucket main
+```
+
+---
+
+## 📚 Design rationale
+
+### Why single-threaded?
+
+Adding `std::mutex` before there's a concrete need adds complexity without a corresponding benefit for a 6-state FSM. Concurrency is planned for v0.5, with its own tests under ThreadSanitizer, once there's hardware simulation that actually needs it.
+
+### Why `bool` instead of exceptions for invalid events?
+
+```cpp
+if (!fsm.handleEvent(event)) {
+    // expected, not exceptional — caller decides what to do
+}
+```
+
+### Why is the FSM hardware-agnostic?
+
+The `Controller` depends on `IHardware`; the `Fsm` depends on neither. This means the simulator can be replaced by a different implementation later without touching the state machine — the part of the project that is hardest to get wrong.
+
+### Why are SHA-256 and Provably Fair not here yet?
+
+They're real, interesting pieces of this domain, but they deserve their own verified implementation (NIST test vectors, a documented protocol) rather than a rushed one bolted onto the FSM work. They're staged as v0.2 and v0.3 in the roadmap above.
+
+---
+
+## 🎓 Learning goals
+
+| Topic | How |
+|---|---|
+| C++17 | RAII, `enum class`, `std::function`, STL containers |
+| Architecture | FSM, interfaces, separation of concerns, dependency injection |
+| Testing | GoogleTest, deterministic test design, edge cases |
+| CMake | `FetchContent`, targets, warnings-as-signal |
+| Git | Short-lived branches, merge workflow, dual remotes (GitHub + Bitbucket) |
+| Debugging | GDB, AddressSanitizer, UndefinedBehaviorSanitizer |
+
+---
+
+## 📦 Dependencies
+
+- **GoogleTest** — fetched automatically via CMake `FetchContent` (v1.14.0)
+- Standard library only otherwise (`<functional>`, `<cstdint>`, `<optional>`, etc.)
+
+---
+
+## 📝 Known limitations
+
+- No concurrency: the FSM has not been tested under multiple threads.
+- No real hardware protocol (UART/SPI/I2C) — the hardware layer is a deterministic simulator only.
+- No cryptography yet — SHA-256/Provably Fair are roadmap items, not implemented.
+- Sanitizers were run on Linux/WSL only; Windows build was checked for compilation, not for memory safety under MSVC's sanitizer.
+- No measured test coverage percentage — coverage is demonstrated by the transition/scenario table in the test files, not by a tool-generated number.
+
+---
+
+## 📝 License
+
+MIT License. See `LICENSE` for details.
+
+## 👨‍💻 Author
+
+[**Javier L.**](https://www.linkedin.com/in/javierlsw/)
+
+---
+
+**Status:** v0.1 in progress. See `roadmap_tickets.md` for the current ticket.
